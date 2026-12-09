@@ -523,14 +523,7 @@ const App: React.FC = () => {
 
   const [dispatchContextMenu, setDispatchContextMenu] = useState<ContextMenuState>({ visible: false, x: 0, y: 0, column: null });
 
-  const [activeTab, setActiveTab] = useState<'monthly' | 'daily' | 'dispatch' | 'mis'>(() => {
-    try {
-      const saved = typeof window !== 'undefined' ? localStorage.getItem('activeTab') : null;
-      return saved === 'daily' || saved === 'monthly' || saved === 'dispatch' || saved === 'mis' ? saved : 'monthly';
-    } catch {
-      return 'monthly';
-    }
-  });
+  const [activeTab, setActiveTab] = useState<'monthly' | 'daily' | 'dispatch' | 'mis'>('mis');
 
   useEffect(() => {
     try {
@@ -3266,30 +3259,9 @@ Thanks.`;
           }}
         >
           <nav className="top-tabs" role="tablist" aria-label="Upload views" style={{ flexWrap: 'wrap' }}>
-            <button
-              role="tab"
-              aria-selected={activeTab === 'monthly'}
-              className={`tab-btn ${activeTab === 'monthly' ? 'active' : ''}`}
-              onClick={() => setActiveTab('monthly')}
-            >
-              Monthly Update
-            </button>
-            <button
-              role="tab"
-              aria-selected={activeTab === 'daily'}
-              className={`tab-btn ${activeTab === 'daily' ? 'active' : ''}`}
-              onClick={() => setActiveTab('daily')}
-            >
-              Daily Update
-            </button>
-            <button
-              role="tab"
-              aria-selected={activeTab === 'dispatch'}
-              className={`tab-btn ${activeTab === 'dispatch' ? 'active' : ''}`}
-              onClick={() => setActiveTab('dispatch')}
-            >
-              Dispatch (daily update)
-            </button>
+
+
+
             <button
               role="tab"
               aria-selected={activeTab === 'mis'}
