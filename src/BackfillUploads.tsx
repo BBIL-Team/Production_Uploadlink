@@ -18,18 +18,17 @@ const message = (e: unknown) => e instanceof Error ? e.message : 'Request failed
 const completed = (r: Entry) => r.Status === 'DONE' && [r.ProductionVerified, r.SalesVerified, r.DispatchVerified, r.InventoryVerified].every(v => v === true);
 const red='#b91c1c', orange='#c2410c', blue='#0369a1', green='#166534';
 const legend = [
-  {name:'Pending', color:red, meaning:'Workbook not submitted'},
+  {name:'Pending', color:red, meaning:'Workbook not submitted or further action required'},
   {name:'Awaiting OTP', color:orange, meaning:'Workbook uploaded'},
   {name:'Authorized', color:blue, meaning:'OTP verified; awaiting integration'},
   {name:'Processing', color:blue, meaning:'Dashboard integration underway'},
   {name:'Done', color:green, meaning:'Successfully integrated into both dashboards'},
-  {name:'Review required', color:red, meaning:'Existing validation safeguard prevented integration'},
 ];
 function label(r: Entry) {
   if (completed(r)) return 'Done';
   if (r.Status === 'DONE') return 'Verification incomplete';
   if (r.Expired) return 'Expired — restart upload';
-  return ({ PENDING: 'Pending', REVIEW_REQUIRED: 'Review required', UPLOADING: 'Uploading', AWAITING_OTP: 'Awaiting OTP', OTP_SENDING: 'Sending OTP', OTP_SEND_FAILED: 'Email failed — retry', OTP_LOCKED: 'OTP locked — restart after expiry', AUTHORIZED_PENDING_RECONCILIATION: 'Authorized — integration pending', PROCESSING:'Processing' } as Record<string,string>)[r.Status] || r.Status.replace(/_/g, ' ');
+  return ({ PENDING: 'Pending', REVIEW_REQUIRED: 'Pending', UPLOADING: 'Uploading', AWAITING_OTP: 'Awaiting OTP', OTP_SENDING: 'Sending OTP', OTP_SEND_FAILED: 'Email failed — retry', OTP_LOCKED: 'OTP locked — restart after expiry', AUTHORIZED_PENDING_RECONCILIATION: 'Authorized — integration pending', PROCESSING:'Processing' } as Record<string,string>)[r.Status] || r.Status.replace(/_/g, ' ');
 }
 function statusColor(r: Entry) {
   if (completed(r)) return green;
@@ -60,14 +59,13 @@ export default function BackfillUploads() {
     <h2 style={{marginTop:0}}>Backfill uploads</h2>
     <p role="status" style={{padding:12,background:'#eff6ff',border:'1px solid #bfdbfe'}}>{enabled?'Historical workbook collection is open. Authorized workbooks await dashboard integration; only successfully integrated dates will turn green.':'Historical workbook collection is not enabled for this account yet. The normal daily upload tab is unaffected.'}</p>
     <p>Recover missing SAP reporting dates. OTP authorization is required for each workbook.</p>
-    <div style={{display:'flex',gap:24,alignItems:'center',flexWrap:'wrap',margin:'16px 0'}}><strong style={{color:red}}>Pending: {rows.filter(r=>r.Status==='PENDING').length}</strong><strong style={{color:blue}}>Authorized: {rows.filter(r=>r.Status==='AUTHORIZED_PENDING_RECONCILIATION').length}</strong><strong>Review: {rows.filter(r=>r.Status==='REVIEW_REQUIRED').length}</strong><strong style={{color:green}}>Done: {rows.filter(completed).length}</strong><button type="button" disabled={loading||busy} onClick={()=>void refresh()}>Refresh</button></div>
+    <div style={{display:'flex',gap:24,alignItems:'center',flexWrap:'wrap',margin:'16px 0'}}><strong style={{color:red}}>Pending: {rows.filter(r=>['PENDING','REVIEW_REQUIRED'].includes(r.Status)).length}</strong><strong style={{color:blue}}>Authorized: {rows.filter(r=>r.Status==='AUTHORIZED_PENDING_RECONCILIATION').length}</strong><strong style={{color:green}}>Done: {rows.filter(completed).length}</strong><button type="button" disabled={loading||busy} onClick={()=>void refresh()}>Refresh</button></div>
     {loading && <p role="status">Loading registered dates…</p>}{error && <p role="alert" style={{color:red}}>{error}</p>}{notice && <p role="status">{notice}</p>}
     <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',textAlign:'left'}}><thead><tr>{['Reporting date','Status','Reason','Action'].map(h=><th key={h} style={{background:'#164e75',color:'white',padding:12}}>{h}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r.ReportingDate} style={{background:completed(r)?'#dcfce7':undefined,borderBottom:'1px solid #e2e8f0'}}><td style={{padding:12,whiteSpace:'nowrap'}}>{new Date(r.ReportingDate+'T00:00:00Z').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'})}</td><td style={{padding:12,color:statusColor(r),fontWeight:600}}>● {label(r)}</td><td style={{padding:12}}>{r.Reason}</td><td style={{padding:12}}><button type="button" disabled={!enabled||busy||loading||completed(r)||(!r.CanStart&&!r.ResumeAttemptId)} onClick={()=>choose(r.ReportingDate,r.ResumeAttemptId||'',r.Status==='AWAITING_OTP')}>{r.ResumeAttemptId?'Continue':r.Expired?'Restart':'Upload'}</button></td></tr>)}</tbody></table></div>
     {selected && <div style={{marginTop:20,padding:16,border:'1px solid #cbd5e1',borderRadius:8}}><h3>Upload for {selected}</h3>{!attempt && <><input aria-label="SAP workbook" type="file" accept=".xlsx" disabled={busy||!enabled} onChange={e=>setFile(e.target.files?.[0]||null)}/><button type="button" disabled={busy||!file||!enabled} onClick={upload}>Upload &amp; request OTP</button></>}{attempt && <><button type="button" disabled={busy||!enabled} onClick={()=>void run(()=>send(attempt))}>Resend / request OTP</button>{sent && <div><label>OTP <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,''))}/></label><button type="button" disabled={busy||!enabled||otp.length!==6} onClick={verify}>Verify OTP</button></div>}<p>OTP requests have a 60-second cooldown. Expired or locked attempts can be restarted once their session expires.</p></>}<button type="button" disabled={busy} onClick={()=>choose('')}>Close</button></div>}
     <section aria-label="Backfill status indicators" style={{marginTop:24,border:'1px solid #cbd5e1',borderRadius:8,padding:16,background:'#f8fafc'}}>
       <h3 style={{margin:'0 0 12px'}}>Backfill status indicators</h3>
       <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',textAlign:'left'}}><thead><tr><th style={{padding:'8px 12px'}}>Status</th><th style={{padding:'8px 12px'}}>Meaning</th></tr></thead><tbody>{legend.map(item=><tr key={item.name} style={{borderTop:'1px solid #e2e8f0'}}><td style={{padding:'8px 12px',color:item.color,fontWeight:600,whiteSpace:'nowrap'}}>● {item.name}</td><td style={{padding:'8px 12px'}}>{item.meaning}</td></tr>)}</tbody></table></div>
-      <p style={{marginBottom:0,fontSize:13}}>Review required can also indicate that a reporting date needs coverage verification before integration.</p>
     </section>
   </section>;
 }
