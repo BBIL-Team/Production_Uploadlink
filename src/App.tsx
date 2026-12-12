@@ -1,3 +1,4 @@
+import BackfillUploads from './BackfillUploads';
 import React, { useState, useEffect, useRef } from 'react';
 import './App.css';
 import { useAuthenticator } from '@aws-amplify/ui-react';
@@ -523,7 +524,7 @@ const App: React.FC = () => {
 
   const [dispatchContextMenu, setDispatchContextMenu] = useState<ContextMenuState>({ visible: false, x: 0, y: 0, column: null });
 
-  const [activeTab, setActiveTab] = useState<'monthly' | 'daily' | 'dispatch' | 'mis'>('mis');
+  const [activeTab, setActiveTab] = useState<'monthly' | 'daily' | 'dispatch' | 'mis' | 'backfill'>('mis');
 
   useEffect(() => {
     try {
@@ -3241,7 +3242,7 @@ Thanks.`;
         <h1 className="app-title" ref={sapTitleRef}>
           <u>
             BBIL Production Dashboard –{' '}
-            {activeTab === 'daily' ? 'Daily Update' : activeTab === 'dispatch' ? 'Dispatch (daily update)' : activeTab === 'mis' ? 'SAP team Daily Update' : 'Monthly Update'}
+            {activeTab === 'daily' ? 'Daily Update' : activeTab === 'dispatch' ? 'Dispatch (daily update)' : activeTab === 'mis' ? 'SAP team Daily Update' : activeTab === 'backfill' ? 'Backfill uploads' : 'Monthly Update'}
           </u>
         </h1>
 
@@ -3270,9 +3271,11 @@ Thanks.`;
             >
               SAP team Daily Update
             </button>
+            <button type="button" role="tab" aria-selected={activeTab === 'backfill'} className={`tab-btn ${activeTab === 'backfill' ? 'active' : ''}`} onClick={() => setActiveTab('backfill')}>Backfill uploads</button>
           </nav>
         </div>
 
+        {activeTab === 'backfill' && <BackfillUploads />}
         {activeTab === 'daily' && (
           <div className="mode-banner" role="status">
             You’re in <strong>Daily Update</strong> mode. Choose the correct segment below:
