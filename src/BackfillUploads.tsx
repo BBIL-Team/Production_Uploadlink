@@ -49,13 +49,43 @@ export default function BackfillUploads() {
   const [notice,setNotice] = useState('');
   const [loading,setLoading] = useState(true);
   async function refresh() { setLoading(true); try { const d=await api<Dates>('/dates');setRows(d.dates);setEnabled(d.submissions_enabled===true); } catch(e) {setEnabled(false);setError(message(e));} finally {setLoading(false);} }
-  useEffect(() => { void refresh(); }, []);
+  useEffect(() => { window.scrollTo(0, 0); void refresh(); }, []);
   function choose(date:string, id='', awaiting=false) {setSelected(date);setFile(null);setAttempt(id);setOtp('');setSent(awaiting);setError('');setNotice('');}
   async function run(action:()=>Promise<void>) {if (!enabled || busy) return; setBusy(true);setError('');try {await action();} catch(e){setError(message(e));await refresh();} finally {setBusy(false);} }
   async function send(id:string) { await api('/request-otp',{date:selected,attempt_id:id});setSent(true);setNotice('OTP sent to the three designated recipients. Valid for 10 minutes.');await refresh(); }
   function upload() { void run(async()=>{if (!file || !/\.xlsx$/i.test(file.name) || file.size<1 || file.size>MAX_BYTES) throw new Error('Select an XLSX file up to 15 MB.'); const start=await api<Start>('/start',{date:selected,filename:file.name,size:file.size});setAttempt(start.attempt_id);const form=new FormData();Object.entries(start.upload.fields).forEach(([k,v])=>form.append(k,v));form.append('file',file);const result=await fetch(start.upload.url,{method:'POST',body:form});if(!result.ok) throw new Error('Workbook upload failed. If retrying OTP fails, restart the upload after its session expires.');await send(start.attempt_id);}); }
   function verify() {void run(async()=>{if(!/^\d{6}$/.test(otp)) throw new Error('Enter six digits.');await api('/verify-otp',{date:selected,attempt_id:attempt,otp});setNotice('OTP verified. Workbook securely stored; dashboard integration is pending.');setOtp('');setSelected('');setAttempt('');setSent(false);await refresh();});}
   return <section role="tabpanel" aria-label="Backfill uploads" style={{margin:'24px auto',maxWidth:1100,padding:20,background:'#fff',border:'1px solid #cbd5e1',borderRadius:12,color:'#17324d'}}>
+
+    <style>{`
+      html:has(section[aria-label="Backfill uploads"]) {
+        scroll-padding-top: 120px;
+      }
+
+      body:has(section[aria-label="Backfill uploads"]) {
+        display: block !important;
+        height: auto !important;
+        overflow-y: auto !important;
+      }
+
+      #root:has(section[aria-label="Backfill uploads"]) {
+        padding-top: 112px !important;
+        box-sizing: border-box !important;
+        height: auto !important;
+        min-height: 100vh !important;
+        overflow: visible !important;
+        margin-inline: auto !important;
+      }
+
+      #root:has(section[aria-label="Backfill uploads"])
+      :has(section[aria-label="Backfill uploads"]) {
+        height: auto !important;
+        min-height: 0 !important;
+        align-items: safe center !important;
+        justify-content: safe center !important;
+        overflow: visible !important;
+      }
+    `}</style>
     <h2 style={{marginTop:0}}>Backfill uploads</h2>
     <p role="status" style={{padding:12,background:'#eff6ff',border:'1px solid #bfdbfe'}}>{enabled?'Historical workbook collection is open. Authorized workbooks await dashboard integration; only successfully integrated dates will turn green.':'Historical workbook collection is not enabled for this account yet. The normal daily upload tab is unaffected.'}</p>
     <p>Recover missing SAP reporting dates. OTP authorization is required for each workbook.</p>
