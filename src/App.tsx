@@ -3276,6 +3276,7 @@ Thanks.`;
         </div>
 
         {activeTab === 'backfill' && <BackfillUploads />}
+        {activeTab !== 'backfill' && <>
         {activeTab === 'daily' && (
           <div className="mode-banner" role="status">
             You’re in <strong>Daily Update</strong> mode. Choose the correct segment below:
@@ -4086,7 +4087,8 @@ Thanks.`;
             </a>
           </nav>
         </footer>
-      </main>
+      </>}
+        </main>
     </>
   );
 };
